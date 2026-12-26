@@ -585,6 +585,30 @@ class BaseSolrClientTests:
         solrapi, _m, _len_message = self.solr._build_docs(docs)
         assert solrapi == "JSON"
 
+    def test__build_docs_dates(self):
+        tz = dt.timezone(dt.timedelta(hours=5, minutes=30))
+        doc = {
+            "id": "doc_1",
+            "published_dt": dt.datetime(2024, 3, 1, 1, 30, tzinfo=tz),
+            "events_dts": [dt.date(2024, 2, 29), dt.datetime(2024, 3, 1, 12, 15)],
+        }
+
+        _, message, _ = self.solr._build_docs(doc)
+
+        assert json.loads(message) == [
+            {
+                "id": "doc_1",
+                "published_dt": "2024-02-29T20:00:00Z",
+                "events_dts": ["2024-02-29T00:00:00Z", "2024-03-01T12:15:00Z"],
+            }
+        ]
+
+    def test__build_docs_custom_date_encoder(self):
+        encoder = json.JSONEncoder(default=lambda value: value.isoformat())
+        solr = Solr(self.solr.url, encoder=encoder)
+        _, message, _ = solr._build_docs({"published": dt.date(2024, 2, 29)})
+        assert json.loads(message) == [{"published": "2024-02-29"}]
+
     def test__build_docs_boost(self):
         docs = [{"id": "doc_1", "title": "", "price": 12.59, "popularity": 10}]
         solrapi, _m, _len_message = self.solr._build_docs(docs, boost={"title": 10.0})

@@ -212,6 +212,22 @@ class Results:
             result = result._next_page_query and result._next_page_query()
 
 
+def _format_date(value):
+    if not hasattr(value, "hour"):
+        return f"{value.isoformat()}T00:00:00Z"
+    offset = value.utcoffset()
+    if offset:
+        value = value - offset
+    return value.replace(tzinfo=None).isoformat() + "Z"
+
+
+class _SolrJSONEncoder(json.JSONEncoder):
+    def default(self, obj):
+        if isinstance(obj, dt.date):
+            return _format_date(obj)
+        return super().default(obj)
+
+
 class Solr:
     """
     The main object for working with Solr.
@@ -220,7 +236,8 @@ class Solr:
     Default is ``json.JSONDecoder()``.
 
     Optionally accepts ``encoder`` for an alternate JSON Encoder instance.
-    Default is ``json.JSONEncoder()``.
+    The default encoder converts dates to midnight UTC and datetimes to UTC,
+    treating naive datetimes as UTC.
 
     Optionally accepts ``timeout`` for wait seconds until giving up on a
     request. Default is ``60`` seconds.
@@ -255,7 +272,7 @@ class Solr:
         session=None,
     ):
         self.decoder = decoder or json.JSONDecoder()
-        self.encoder = encoder or json.JSONEncoder()
+        self.encoder = encoder or _SolrJSONEncoder()
         self.url = url
         self.timeout = timeout
         self.log = self._get_log()
@@ -620,13 +637,7 @@ class Solr:
         we send to solr.
         """
         if hasattr(value, "strftime"):
-            if hasattr(value, "hour"):
-                offset = value.utcoffset()
-                if offset:
-                    value = value - offset
-                value = value.replace(tzinfo=None).isoformat() + "Z"
-            else:
-                value = "%sT00:00:00Z" % value.isoformat()
+            value = _format_date(value)
         elif isinstance(value, bool):
             if value:
                 value = "true"
