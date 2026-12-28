@@ -21,6 +21,7 @@ ______________________________________________________________________
 - [Installation](#installation)
 - [Usage](#usage)
   - [For SolrCloud mode](#for-solrcloud-mode-initialize-your-solr-like-this)
+  - [Grouped search results](#grouped-search-results)
   - [Multicore Index](#multicore-index)
   - [Custom Request Handlers](#custom-request-handlers)
   - [Custom Authentication](#custom-authentication)
@@ -164,6 +165,29 @@ solr.delete(q="*:*")
 zookeeper = pysolr.ZooKeeper("zkhost1:2181,zkhost2:2181,zkhost3:2181")
 solr = pysolr.SolrCloud(zookeeper, "collection1", auth=YOUR_SELECTED_AUTH_TYPE)
 ```
+
+### Grouped search results
+
+Pass Solr's [grouping parameters](https://solr.apache.org/guide/solr/latest/query-guide/result-grouping.html)
+using their dotted names, such as `group.field`. Send boolean query parameters
+as lowercase strings. For example, with an indexed, single-valued string
+field named `category_s`:
+
+```python
+results = solr.search(
+    "*:*",
+    **{"group": "true", "group.field": "category_s", "group.limit": 2},
+)
+
+for group in results.grouped["category_s"]["groups"]:
+    print(group["groupValue"])
+    for doc in group["doclist"]["docs"]:
+        print(doc["id"])
+```
+
+With Solr's default grouped response format, the documents are under
+`results.grouped`. Iterating over `results` reads the flat document list,
+which is empty for this response format.
 
 ### Multicore Index
 
